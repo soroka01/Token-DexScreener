@@ -1,40 +1,40 @@
 # 📈 419INU Price Monitor for Telegram
 
-> Небольшой allowlist-прототип только для личного чата: получает одну пару 419INU/USDT из DexScreener и редактирует персональное Telegram-сообщение с расчётным балансом и PnL.
+> A small private-chat-only allowlisted prototype that fetches one 419INU/USDT pair from DexScreener and edits a personal Telegram message with an estimated balance and PnL.
 
-🌐 **Язык:** [Русский](README.md) · [English](README_EN.md)
+🌐 **Language:** [English](README.md) · [Русский](README_RU.md)
 
 ![Python](https://img.shields.io/badge/Python-3.x-3776AB?logo=python&logoColor=white)
 ![Aiogram](https://img.shields.io/badge/aiogram-3.0.0b7-2CA5E0?logo=telegram&logoColor=white)
 ![Data](https://img.shields.io/badge/Data-DexScreener-5B5BD6)
 ![Status](https://img.shields.io/badge/Status-prototype-F59E0B)
 
-## ✨ Обзор
+## ✨ Overview
 
-Бот отслеживает фиксированную BSC-пару `$419INU/USDT`, допускает только заранее записанных Telegram user IDs и запоминает последний отправленный message ID каждого запустившего `/start` пользователя.
+The bot tracks a fixed BSC `$419INU/USDT` pair, accepts only Telegram user IDs listed in source, and remembers the latest message ID sent for each allowed user who runs `/start`.
 
-> ⚠️ Используйте бота только в личном чате. `USER_MESSAGES` хранится по Telegram user ID, и background editor использует этот ID как `chat_id`; сообщение, созданное командой `/start` в группе, позже обновить не получится.
+> ⚠️ Use the bot only in a private chat. `USER_MESSAGES` is keyed by Telegram user ID, and the background editor reuses that ID as `chat_id`; a message created by `/start` in a group cannot be updated correctly.
 
-| Область | Текущее поведение |
+| Area | Current behavior |
 | --- | --- |
-| 🎯 Рынок | Одна фиксированная DexScreener pair |
-| 👤 Доступ | Локальный allowlist `USER_CONFIG`; только личный чат |
-| 💾 Состояние | Только память процесса |
-| 🔄 Polling | Цикл с паузой 6 секунд после обработки пользователей |
-| 💰 Результат | Расчётный, а не биржевой баланс и PnL |
+| 🎯 Market | One fixed DexScreener pair |
+| 👤 Access | Local `USER_CONFIG` allowlist; private chat only |
+| 💾 State | Process memory only |
+| 🔄 Polling | A loop that sleeps for 6 seconds after processing users |
+| 💰 Result | Estimated, not exchange-backed, balance and PnL |
 
-## 🚀 Возможности
+## 🚀 Features
 
-- Получение USD price, 24h change и market cap из DexScreener.
-- Общий cache рыночного ответа с TTL 6 секунд.
-- Персональные исходные `base_price` и `initial_balance`.
-- Один активный message ID на пользователя в личном чате; повторный `/start` делает новое сообщение текущей целью обновлений.
-- Редактирование сообщения только при изменении отображаемых рыночных значений.
-- Отказ в доступе для ID, которых нет в `USER_CONFIG`.
+- USD price, 24-hour change, and market cap from DexScreener.
+- One shared market-response cache with a 6-second TTL.
+- Per-user `base_price` and `initial_balance`.
+- One active message ID per user in a private chat; another `/start` makes a new message the update target.
+- Message edits only when the displayed market values change.
+- Access denial for IDs absent from `USER_CONFIG`.
 
-## 🧮 Как считается результат
+## 🧮 Calculation model
 
-Бот не подключается к кошельку и не знает фактическое количество токенов. Он предполагает, что стоимость позиции меняется строго пропорционально цене:
+The bot does not connect to a wallet and does not know the actual token quantity. It assumes the position value changes exactly in proportion to price:
 
 ```text
 current_balance = price_usd / base_price × initial_balance
@@ -42,39 +42,39 @@ profit_percent  = (price_usd - base_price) / base_price × 100
 PnL             = current_balance - initial_balance
 ```
 
-`base_price` и `initial_balance` берутся из `USER_CONFIG`. Комиссии, slippage, покупки, продажи, переводы и изменение количества токенов не учитываются.
+`base_price` and `initial_balance` come from `USER_CONFIG`. Fees, slippage, buys, sells, transfers, and changes in token quantity are not included.
 
-## 🔄 Поток выполнения
+## 🔄 Execution flow
 
 ```text
-/start в личном чате
-  └─> проверка user_id в USER_CONFIG
-       └─> синхронный DexScreener GET или 6-second cache
-            └─> расчёт balance / profit / PnL
-                 └─> новое Telegram-сообщение
+/start in a private chat
+  └─> check user_id against USER_CONFIG
+       └─> synchronous DexScreener GET or 6-second cache
+            └─> calculate balance / profit / PnL
+                 └─> new Telegram message
 
 background auto_update
-  └─> последовательный обход USER_MESSAGES
+  └─> iterate over USER_MESSAGES sequentially
        └─> fetch + calculate
-            └─> edit_message_text, только если данные изменились
+            └─> edit_message_text only when values changed
                  └─> sleep(6)
 ```
 
-HTTP-запрос выполняется библиотекой `requests` внутри async handler/background task. Поэтому сетевой вызов блокирует event loop на время ответа.
+The HTTP call uses `requests` inside an async handler/background task, so a network request blocks the event loop while it is running.
 
-## 🏗️ Структура
+## 🏗️ Structure
 
 ```text
 Token-DexScreener/
-├── main.py              # Config, DexScreener client, handlers and update loop
+├── main.py              # Config, DexScreener client, handlers, and update loop
 ├── requirements.txt     # aiogram beta and requests
-├── README.md            # Русская документация
+├── README.md            # Russian documentation
 └── README_EN.md         # English documentation
 ```
 
-## ⚙️ Установка
+## ⚙️ Installation
 
-Проект использует Python 3, но точная матрица версий не проверяется CI.
+The project uses Python 3, but no exact version matrix is verified in CI.
 
 ```powershell
 git clone https://github.com/soroka01/Token-DexScreener.git
@@ -84,11 +84,11 @@ py -3 -m venv .venv
 python -m pip install -r requirements.txt
 ```
 
-На Linux/macOS активируйте окружение командой `source .venv/bin/activate`.
+On Linux/macOS, activate the environment with `source .venv/bin/activate`.
 
-## 🔐 Текущая конфигурация
+## 🔐 Current configuration
 
-В этой версии нет env loader или отдельного config-файла. Перед запуском нужно локально изменить `main.py`:
+This version has no environment loader or separate config file. Before running it, edit `main.py` locally:
 
 ```python
 BOT_TOKEN = "replace-with-telegram-token"
@@ -101,71 +101,71 @@ USER_CONFIG = {
 }
 ```
 
-| Поле | Назначение |
+| Field | Purpose |
 | --- | --- |
-| `BOT_TOKEN` | Токен Telegram-бота |
-| ключ `USER_CONFIG` | Разрешённый Telegram user ID |
-| `base_price` | Базовая цена для расчёта доходности |
-| `initial_balance` | Исходная расчётная стоимость позиции в USD |
+| `BOT_TOKEN` | Telegram bot token |
+| `USER_CONFIG` key | Allowed Telegram user ID |
+| `base_price` | Reference price for return calculations |
+| `initial_balance` | Initial estimated position value in USD |
 
-> ⚠️ `main.py` отслеживается Git. Никогда не коммитьте реальный bot token или личные финансовые параметры. Хранение конфигурации в source — известное ограничение прототипа.
+> ⚠️ Git tracks `main.py`. Never commit a real bot token or personal financial inputs. Keeping configuration in source is a known prototype limitation.
 
-## ▶️ Запуск
+## ▶️ Running
 
 ```powershell
 python main.py
 ```
 
-После запуска разрешённый пользователь отправляет `/start`. Незнакомый ID получает сообщение об отсутствии поддержки.
+After startup, an allowed user sends `/start`. An unknown ID receives an unsupported-user response.
 
-## 🔗 Источник данных
+## 🔗 Data source
 
-Проект обращается к конкретной pair:
+The project calls one specific pair:
 
 ```text
 https://api.dexscreener.com/latest/dex/pairs/bsc/0x597d9816ddb9624824591360180a70be6fd26182
 ```
 
-Ответ API дополнительно кэшируется самим ботом. DexScreener или его CDN также могут применять собственное кэширование, поэтому polling раз в 6 секунд не гарантирует новую цену при каждом цикле.
+The bot caches the API response itself. DexScreener or its CDN may also cache responses, so polling every 6 seconds does not guarantee a new price on every cycle.
 
-## 🛡️ Безопасность
+## 🛡️ Security
 
-- Бот читает только публичные рыночные данные и не создаёт транзакции.
-- Allowlist ограничивает `/start`, но не заменяет безопасное хранение Telegram token.
-- Не публикуйте реальные Telegram IDs, token или портфельные параметры.
-- После случайного commit токен нужно отозвать через BotFather; удаления строки из новой версии Git недостаточно.
+- The bot reads public market data only and creates no transactions.
+- The allowlist restricts `/start`, but it does not replace safe Telegram-token storage.
+- Do not publish real Telegram IDs, tokens, or portfolio inputs.
+- If a token is committed accidentally, revoke it through BotFather; deleting it in a later Git revision is not enough.
 
-## ⚠️ Ограничения
+## ⚠️ Limitations
 
-- Поддерживается только одна зашитая BSC-пара; выбора сети или актива нет.
-- Состояние пользователей, cache и message IDs теряется после перезапуска.
-- `requests.get()` синхронный и вызывается без timeout или retry.
-- Пользователи обрабатываются последовательно, а не параллельно.
-- Групповые чаты не поддерживаются: message ID сохраняется по `user_id`, который background editor затем использует как `chat_id`.
-- Повторный `/start` создаёт ещё одно сообщение; после этого обновляется только самое новое.
-- Фактический интервал равен времени всей обработки плюс `sleep(6)`.
-- Отображаемое время строится из HTTP `Expires`, переводится в фиксированный UTC+5 и дополнительно сдвигается на 57 секунд; это не надёжный timestamp сделки или обновления DexScreener.
-- `get_current_time()` и полученный `volume` в текущем интерфейсе не используются.
-- Используется старая beta-версия `aiogram==3.0.0b7`.
-- Нет persistence, graceful task shutdown и runtime configuration.
+- Only one hard-coded BSC pair is supported; there is no network or asset selector.
+- User state, cache, and message IDs disappear on restart.
+- `requests.get()` is synchronous and has no timeout or retry.
+- Users are processed sequentially, not concurrently.
+- Group chats are unsupported: each message ID is stored by `user_id`, which the background editor later reuses as `chat_id`.
+- Another `/start` creates an additional message; only the newest one continues to receive updates.
+- The effective interval is total processing time plus `sleep(6)`.
+- The displayed time is derived from HTTP `Expires`, converted to fixed UTC+5, and shifted by another 57 seconds; it is not a reliable trade or DexScreener-update timestamp.
+- `get_current_time()` and the fetched `volume` are not used by the current interface.
+- The project pins the old beta `aiogram==3.0.0b7`.
+- There is no persistence, graceful task shutdown, or runtime configuration.
 
-## 🧪 Тестирование
+## 🧪 Testing
 
-Автоматических тестов и CI нет. Перед изменениями нужны как минимум:
+There are no automated tests or CI. Changes need at least:
 
-- проверка формул на фиксированных входных данных;
-- mock DexScreener response и ошибочные HTTP/JSON-сценарии;
-- allowlist и unknown-user сценарии;
-- проверка cache TTL и пропуска неизменившегося сообщения;
-- ручной Telegram smoke test;
+- fixed-input checks for the formulas;
+- mocked DexScreener responses and HTTP/JSON failure cases;
+- allowlisted and unknown-user scenarios;
+- cache-TTL and unchanged-message checks;
+- a manual Telegram smoke test;
 - `git diff --check`.
 
-Этот список — рекомендуемый scope, а не существующий автоматический pipeline.
+This is a recommended scope, not an existing automated pipeline.
 
-## 📄 Лицензия
+## 📄 License
 
-В репозитории нет файла `LICENSE`. Публикация исходного кода сама по себе не предоставляет разрешение на использование, изменение или распространение; владелец проекта должен выбрать лицензию отдельно.
+The repository has no `LICENSE` file. Publishing source code alone does not grant permission to use, modify, or redistribute it; the project owner must choose a license separately.
 
 ---
 
-🧪 Компактный прототип для одной конкретной пары — с явными допущениями вместо обещания полноценного портфельного трекера.
+🧪 A compact prototype for one specific pair, with explicit assumptions instead of a full portfolio-tracker claim.
